@@ -6,12 +6,14 @@
 // of the rewrap logic for its live preview).
 
 export const DEFAULT_CONFIG = {
-  // Output format: 'ass' (styled: font/color/alignment honored where the
-  // player supports ASS — mostly phones), 'vtt' (alignment via cue
-  // settings, works everywhere), 'srt' (plain text, player controls style).
-  format: 'ass',
+  // Output format. Default 'srt': Nuvio's own Settings → Subtitles
+  // (font, size, colors, outline) keep applying, and this addon only fixes
+  // line breaks + alignment. 'ass' bakes our font/colors into the file
+  // (Nuvio TV ignores ASS styling unless "customize ASS" is on).
+  // 'vtt' = alignment via cue settings.
+  format: 'srt',
   // Device preset hint used by the /configure page only.
-  device: 'mobile', // 'mobile' | 'tv'
+  device: 'tv', // 'tv' | 'mobile'
 
   // --- Smart rewrap: the "3 lines that fit in 1" fix ---
   maxChars: 42, // max characters per line (20–84 typical)
@@ -453,9 +455,13 @@ export function transformCues(cues, cfg) {
 // Rendering (cues -> SRT / WebVTT / ASS)
 // ---------------------------------------------------------------------------
 
-export function formatSrt(cues) {
+export function formatSrt(cues, cfg) {
+  // Non-default alignment is written as an {\anN} tag, which Android
+  // players (ExoPlayer/Media3, mpv) understand inside SRT.
+  const an = cfg ? assAlignment(cfg) : 2;
+  const tag = an !== 2 ? `{\\an${an}}` : '';
   return cues
-    .map((cue, i) => `${i + 1}\n${formatSrtTime(cue.startMs)} --> ${formatSrtTime(cue.endMs)}\n${cue.text}`)
+    .map((cue, i) => `${i + 1}\n${formatSrtTime(cue.startMs)} --> ${formatSrtTime(cue.endMs)}\n${tag}${cue.text}`)
     .join('\n\n') + '\n';
 }
 
@@ -531,7 +537,7 @@ export function transformSubtitleText(text, cfg) {
   const c = validateConfig(cfg);
   const cues = transformCues(parseSubtitles(text), c);
   if (c.format === 'vtt') return { text: formatVtt(cues, c), format: 'vtt' };
-  if (c.format === 'srt') return { text: formatSrt(cues), format: 'srt' };
+  if (c.format === 'srt') return { text: formatSrt(cues, c), format: 'srt' };
   return { text: formatAss(cues, c), format: 'ass' };
 }
 

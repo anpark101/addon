@@ -70,7 +70,11 @@ function decodeToken(token) {
   } catch { return null; }
 }
 
-async function subtitlesResponse(type, id, cfg, prefix, origin) {
+// Used when the install link has no settings, so a plain
+// https://<host>/manifest.json install works with zero setup.
+export const DEFAULT_UPSTREAM = ['https://opensubtitles-v3.strem.io/manifest.json'];
+
+async function subtitlesResponse(type, id, extra, cfg, prefix, origin) {
   const results = [];
   // Built-in demo (Big Buck Bunny) so the addon is testable immediately.
   if (id === 'tt1254207') {
@@ -82,20 +86,30 @@ async function subtitlesResponse(type, id, cfg, prefix, origin) {
     });
   }
   // Proxy + restyle subtitles from upstream subtitle addons.
-  for (const upstream of cfg.upstream) {
+  const upstreams = cfg.upstream.length ? cfg.upstream : DEFAULT_UPSTREAM;
+  // Nuvio/Stremio send extra info (videoHash, videoSize, filename) as a
+  // 4th path segment; pass it on so upstream can match the exact file.
+  const extraPart = extra ? `/${extra}` : '';
+  const lists = await Promise.all(upstreams.map(async (upstream) => {
     const base = upstream.replace(/\/manifest\.json$/i, '').replace(/\/$/, '');
-    const listUrl = `${base}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`;
-    const text = await fetchText(listUrl, 8000);
-    if (!text) continue;
-    let data;
-    try { data = JSON.parse(text); } catch { continue; }
-    for (const s of data.subtitles || []) {
+    const listUrl = `${base}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}${extraPart}.json`;
+    let text = await fetchText(listUrl, 8000);
+    if (!text && extraPart) {
+      text = await fetchText(`${base}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`, 6000);
+    }
+    if (!text) return [];
+    try { return JSON.parse(text).subtitles || []; } catch { return []; }
+  }));
+  let n = 0;
+  for (const list of lists) {
+    for (const s of list) {
       if (!s || !s.url) continue;
       const lang = String(s.lang || 'und').toLowerCase();
       if (cfg.langs.length && !cfg.langs.includes(lang)) continue;
-      const token = encodeToken({ url: s.url, lang, label: s.id || s.url });
+      const token = encodeToken({ url: s.url, lang });
+      n += 1;
       results.push({
-        id: token,
+        id: `styler-${lang}-${n}`,
         url: `${origin}${prefix}/sub/${token}`,
         lang,
         label: `Styler · ${lang}`,
@@ -163,6 +177,10 @@ async function previewResponse(request) {
   return json({ before: text, after: out.text, format: out.format });
 }
 
+function safeDecode(v) {
+  try { return decodeURIComponent(v); } catch { return v; }
+}
+
 export async function handleRequest(request) {
   const url = new URL(request.url);
   const origin = url.origin;
@@ -205,10 +223,12 @@ export async function handleRequest(request) {
   if (rest[0] === 'configure') return html(getConfigureHtml(cfg, origin));
   if (rest[0] === 'manifest.json') return json(getManifest(cfg));
   if (rest[0] === 'preview') return previewResponse(request);
-  if (rest[0] === 'subtitles' && rest.length === 3) {
-    // /subtitles/:type/:id.json
-    const id = rest[2].replace(/\.json$/i, '');
-    return subtitlesResponse(rest[1], id, cfg, prefix, origin);
+  if (rest[0] === 'subtitles' && (rest.length === 3 || rest.length === 4)) {
+    // /subtitles/:type/:id.json  or  /subtitles/:type/:id/:extra.json
+    const rawId = rest.length === 3 ? rest[2].replace(/\.json$/i, '') : rest[2];
+    const extra = rest.length === 4 ? rest[3].replace(/\.json$/i, '') : '';
+    const id = safeDecode(rawId);
+    return subtitlesResponse(rest[1], id, extra, cfg, prefix, origin);
   }
   if (rest[0] === 'sub' && rest.length === 2) {
     return subtitleFileResponse(rest[1], cfg);

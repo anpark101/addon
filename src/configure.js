@@ -84,12 +84,12 @@ export function getConfigureHtml(cfg, origin) {
       <button type="button" data-v="tv">📺 TV (needs custom font)</button>
       <button type="button" data-v="mobile">📱 Phone (already has font)</button>
     </div>
-    <p>TV: uses Styled (ASS) subtitles so your chosen font shows on the TV. Phone: uses Plain (SRT) so it does not override the phone's own font feature — rewrap and alignment still apply.</p>
+    <p><b>Recommended: Plain (SRT).</b> Nuvio's own Settings → Subtitles (font, size, colors, outline) keep working, and this addon fixes line breaks + alignment. Nuvio TV 1.2.0 beta and newer can import a custom font in its own settings. Styled (ASS) bakes the font below into the file instead.</p>
     <label>Subtitle style</label>
     <div class="seg" id="formatSeg">
-      <button type="button" data-v="ass">Styled (ASS) — TV custom font</button>
+      <button type="button" data-v="srt">Plain (SRT) — recommended</button>
+      <button type="button" data-v="ass">Styled (ASS) — font below</button>
       <button type="button" data-v="vtt">WebVTT</button>
-      <button type="button" data-v="srt">Plain (SRT) — phone</button>
     </div>
     <div class="row">
       <div><label>Align left / center / right</label>
@@ -134,7 +134,7 @@ export function getConfigureHtml(cfg, origin) {
 
   <div class="card">
     <h2>Step 3 — Where do subtitles come from?</h2>
-    <p>This addon restyles subtitles from another subtitle addon. Paste its manifest link below (one per line). Example: <span class="hint">https://opensubtitles-v3.strem.io/manifest.json</span></p>
+    <p>Leave empty to use <b>OpenSubtitles</b> (default). Or paste other subtitle addon links (one per line).</p>
     <textarea id="upstream" placeholder="https://opensubtitles-v3.strem.io/manifest.json"></textarea>
     <label>Preferred languages (optional, e.g. eng, fil — leave empty for all)</label>
     <input type="text" id="langs" placeholder="eng">
@@ -155,13 +155,13 @@ export function getConfigureHtml(cfg, origin) {
 <script>
 var INITIAL = ${initial};
 ${PREVIEW_JS}
-var DEFAULTS = {format:'ass',device:'tv',maxChars:42,maxWords:0,maxLines:2,balance:true,respectBreaks:false,keepSpeaker:true,breakLongWords:false,alignH:'center',alignV:'bottom',fontName:'Arial',fontSize:56,bold:false,italic:false,underline:false,primaryColor:'#FFFFFF',outlineColor:'#000000',outlineWidth:2,shadow:1,backColor:'#000000',backOpacity:0,offsetMs:0,minDurMs:800,maxDurMs:8000,mergeGapMs:0,cpsFix:false,cpsMax:25,stripAds:true,dedupe:true,upstream:[],langs:[]};
+var DEFAULTS = {format:'srt',device:'tv',maxChars:42,maxWords:0,maxLines:2,balance:true,respectBreaks:false,keepSpeaker:true,breakLongWords:false,alignH:'center',alignV:'bottom',fontName:'Arial',fontSize:56,bold:false,italic:false,underline:false,primaryColor:'#FFFFFF',outlineColor:'#000000',outlineWidth:2,shadow:1,backColor:'#000000',backOpacity:0,offsetMs:0,minDurMs:800,maxDurMs:8000,mergeGapMs:0,cpsFix:false,cpsMax:25,stripAds:true,dedupe:true,upstream:[],langs:[]};
 function $(id){return document.getElementById(id);}
 function setSeg(id, val){ var b=$(id).querySelectorAll('button'); for(var i=0;i<b.length;i++){ b[i].classList.toggle('on', b[i].getAttribute('data-v')===val); } }
 function getSeg(id){ var b=$(id).querySelectorAll('button.on'); return b.length?b[0].getAttribute('data-v'):null; }
 function bindSeg(id, cb){ var b=$(id).querySelectorAll('button'); for(var i=0;i<b.length;i++){ b[i].addEventListener('click', function(){ setSeg(id, this.getAttribute('data-v')); cb(); }); } }
 function fill(){
-  setSeg('deviceSeg', INITIAL.device||'tv'); setSeg('formatSeg', INITIAL.format||'ass');
+  setSeg('deviceSeg', INITIAL.device||'tv'); setSeg('formatSeg', INITIAL.format||'srt');
   $('alignH').value=INITIAL.alignH||'center'; $('alignV').value=INITIAL.alignV||'bottom';
   $('fontName').value=INITIAL.fontName||'Arial'; $('fontSize').value=INITIAL.fontSize||56;
   $('primaryColor').value=INITIAL.primaryColor||'#FFFFFF'; $('outlineColor').value=INITIAL.outlineColor||'#000000';
@@ -174,7 +174,7 @@ function fill(){
 function read(){
   var c = {};
   for (var k in DEFAULTS) c[k]=DEFAULTS[k];
-  c.device=getSeg('deviceSeg')||'tv'; c.format=getSeg('formatSeg')||'ass';
+  c.device=getSeg('deviceSeg')||'tv'; c.format=getSeg('formatSeg')||'srt';
   c.alignH=$('alignH').value; c.alignV=$('alignV').value;
   c.fontName=$('fontName').value||'Arial'; c.fontSize=Number($('fontSize').value)||56;
   c.primaryColor=$('primaryColor').value||'#FFFFFF'; c.outlineColor=$('outlineColor').value||'#000000';
@@ -203,10 +203,9 @@ function refresh(){
   $('pvAfter').textContent='After:\\n'+pvRewrap(sample, c.maxChars, c.maxLines, c.balance);
 }
 bindSeg('deviceSeg', function(){
-  // TV needs the custom font -> Styled ASS + large size.
-  // Phone already has a font feature -> Plain SRT, leave fonts alone.
-  if(getSeg('deviceSeg')==='tv'){ setSeg('formatSeg','ass'); if(Number($('fontSize').value)<48) $('fontSize').value=56; }
-  else { setSeg('formatSeg','srt'); }
+  // Both: Plain SRT keeps Nuvio's own Settings → Subtitles (font, size,
+  // colors) working. Styled ASS is optional for baking a font in.
+  setSeg('formatSeg','srt');
   refresh();
 });
 bindSeg('formatSeg', refresh);

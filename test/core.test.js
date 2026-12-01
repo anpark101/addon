@@ -119,3 +119,34 @@ test('HTTP: manifest, configure, demo subtitles, preview', async () => {
   const health = await handleRequest(new Request(`${base}/health`));
   assert.equal((await health.json()).ok, true);
 });
+
+test('HTTP: Nuvio-style request with extra args + default OpenSubtitles upstream', async () => {
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    if (String(url).includes('/subtitles/')) {
+      return new Response(JSON.stringify({ subtitles: [{ id: '1', url: 'https://subs.example/a.srt', lang: 'eng' }] }), { headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('1\n00:00:01,000 --> 00:00:03,000\nHello\nthere,\nfriend.\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  };
+  try {
+    // Exactly how Nuvio TV builds the URL (SubtitleRepositoryImpl.kt).
+    const res = await handleRequest(new Request('https://x.workers.dev/subtitles/series/tt0903747%3A1%3A2/videoHash=abc&videoSize=123&filename=Show.S01E02.mkv.json'));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.subtitles.length, 1);
+    assert.ok(seen[0].startsWith('https://opensubtitles-v3.strem.io/subtitles/series/tt0903747%3A1%3A2/videoHash=abc'), seen[0]);
+    const file = await handleRequest(new Request(body.subtitles[0].url));
+    const text = await file.text();
+    assert.ok(text.includes('Hello there, friend.'), text);
+    assert.ok(text.includes('-->'), 'default output is SRT');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('SRT gets {\\an} tag for non-default alignment', async () => {
+  const { text } = transformSubtitleText('1\n00:00:01,000 --> 00:00:03,000\nHi\n', validateConfig({ alignH: 'left' }));
+  assert.ok(text.includes('{\\an1}Hi'), text);
+});

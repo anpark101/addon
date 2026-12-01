@@ -1,17 +1,14 @@
-// Nuvio Subtitle Styler — ONE-FILE version for Cloudflare Workers.
-// HOW TO USE (phone): Cloudflare dashboard → Workers & Pages → Create → Start with Hello World → Deploy
-// → Edit code → delete everything → paste THIS WHOLE FILE → Deploy. Then open <your-worker-url>/configure
-// Auto-generated from src/ by: npm run build:worker   (do not edit by hand)
-
 // src/core.js
 var DEFAULT_CONFIG = {
-  // Output format: 'ass' (styled: font/color/alignment honored where the
-  // player supports ASS — mostly phones), 'vtt' (alignment via cue
-  // settings, works everywhere), 'srt' (plain text, player controls style).
-  format: "ass",
+  // Output format. Default 'srt': Nuvio's own Settings → Subtitles
+  // (font, size, colors, outline) keep applying, and this addon only fixes
+  // line breaks + alignment. 'ass' bakes our font/colors into the file
+  // (Nuvio TV ignores ASS styling unless "customize ASS" is on).
+  // 'vtt' = alignment via cue settings.
+  format: "srt",
   // Device preset hint used by the /configure page only.
-  device: "mobile",
-  // 'mobile' | 'tv'
+  device: "tv",
+  // 'tv' | 'mobile'
   // --- Smart rewrap: the "3 lines that fit in 1" fix ---
   maxChars: 42,
   // max characters per line (20–84 typical)
@@ -417,10 +414,12 @@ function transformCues(cues, cfg) {
   out = out.map((cue) => ({ ...cue, text: rewrapText(cue.text, c) })).filter((cue) => cue.text.trim().length > 0);
   return out;
 }
-function formatSrt(cues) {
+function formatSrt(cues, cfg) {
+  const an = cfg ? assAlignment(cfg) : 2;
+  const tag = an !== 2 ? `{\\an${an}}` : "";
   return cues.map((cue, i) => `${i + 1}
 ${formatSrtTime(cue.startMs)} --> ${formatSrtTime(cue.endMs)}
-${cue.text}`).join("\n\n") + "\n";
+${tag}${cue.text}`).join("\n\n") + "\n";
 }
 function assAlignment(cfg) {
   const visualRow = cfg.alignV === "top" ? 0 : cfg.alignV === "middle" ? 1 : 2;
@@ -507,7 +506,7 @@ function transformSubtitleText(text, cfg) {
   const c = validateConfig(cfg);
   const cues = transformCues(parseSubtitles(text), c);
   if (c.format === "vtt") return { text: formatVtt(cues, c), format: "vtt" };
-  if (c.format === "srt") return { text: formatSrt(cues), format: "srt" };
+  if (c.format === "srt") return { text: formatSrt(cues, c), format: "srt" };
   return { text: formatAss(cues, c), format: "ass" };
 }
 function contentTypeFor(format) {
@@ -521,9 +520,9 @@ function getManifest(cfg) {
   const summary = cfg ? ` Rewrap ${cfg.maxChars} chars/line, ${cfg.maxLines} line(s), ${cfg.alignH}/${cfg.alignV}, ${cfg.format.toUpperCase()}.` : "";
   return {
     id: "org.anpark.nuvio-subtitle-styler",
-    version: "1.0.0",
+    version: "1.1.0",
     name: "Nuvio Subtitle Styler",
-    description: "Subtitle addon for Nuvio TV + phone and Stremio. Adds custom subtitle fonts to Nuvio TV (which has no font picker \u2014 phones already have one), fixes subtitles that break into 3 lines when 1 line is enough, plus alignment, colors, size and timing controls. Works by restyling subtitles from your other subtitle addons." + summary,
+    description: "Fixes subtitles that break into 3 lines when 1 line is enough (max characters per line, max lines), adds left/center/right alignment, timing offset and ad removal. Works with Nuvio's own subtitle settings (font, size, colors). Uses OpenSubtitles by default \u2014 just install." + summary,
     types: ["movie", "series"],
     resources: [
       { name: "subtitles", types: ["movie", "series"], idPrefixes: ["tt", "tmdb:", "kitsu:"] }
@@ -620,12 +619,12 @@ function getConfigureHtml(cfg, origin) {
       <button type="button" data-v="tv">\u{1F4FA} TV (needs custom font)</button>
       <button type="button" data-v="mobile">\u{1F4F1} Phone (already has font)</button>
     </div>
-    <p>TV: uses Styled (ASS) subtitles so your chosen font shows on the TV. Phone: uses Plain (SRT) so it does not override the phone's own font feature \u2014 rewrap and alignment still apply.</p>
+    <p><b>Recommended: Plain (SRT).</b> Nuvio's own Settings \u2192 Subtitles (font, size, colors, outline) keep working, and this addon fixes line breaks + alignment. Nuvio TV 1.2.0 beta and newer can import a custom font in its own settings. Styled (ASS) bakes the font below into the file instead.</p>
     <label>Subtitle style</label>
     <div class="seg" id="formatSeg">
-      <button type="button" data-v="ass">Styled (ASS) \u2014 TV custom font</button>
+      <button type="button" data-v="srt">Plain (SRT) \u2014 recommended</button>
+      <button type="button" data-v="ass">Styled (ASS) \u2014 font below</button>
       <button type="button" data-v="vtt">WebVTT</button>
-      <button type="button" data-v="srt">Plain (SRT) \u2014 phone</button>
     </div>
     <div class="row">
       <div><label>Align left / center / right</label>
@@ -670,7 +669,7 @@ function getConfigureHtml(cfg, origin) {
 
   <div class="card">
     <h2>Step 3 \u2014 Where do subtitles come from?</h2>
-    <p>This addon restyles subtitles from another subtitle addon. Paste its manifest link below (one per line). Example: <span class="hint">https://opensubtitles-v3.strem.io/manifest.json</span></p>
+    <p>Leave empty to use <b>OpenSubtitles</b> (default). Or paste other subtitle addon links (one per line).</p>
     <textarea id="upstream" placeholder="https://opensubtitles-v3.strem.io/manifest.json"></textarea>
     <label>Preferred languages (optional, e.g. eng, fil \u2014 leave empty for all)</label>
     <input type="text" id="langs" placeholder="eng">
@@ -691,13 +690,13 @@ function getConfigureHtml(cfg, origin) {
 <script>
 var INITIAL = ${initial};
 ${PREVIEW_JS}
-var DEFAULTS = {format:'ass',device:'tv',maxChars:42,maxWords:0,maxLines:2,balance:true,respectBreaks:false,keepSpeaker:true,breakLongWords:false,alignH:'center',alignV:'bottom',fontName:'Arial',fontSize:56,bold:false,italic:false,underline:false,primaryColor:'#FFFFFF',outlineColor:'#000000',outlineWidth:2,shadow:1,backColor:'#000000',backOpacity:0,offsetMs:0,minDurMs:800,maxDurMs:8000,mergeGapMs:0,cpsFix:false,cpsMax:25,stripAds:true,dedupe:true,upstream:[],langs:[]};
+var DEFAULTS = {format:'srt',device:'tv',maxChars:42,maxWords:0,maxLines:2,balance:true,respectBreaks:false,keepSpeaker:true,breakLongWords:false,alignH:'center',alignV:'bottom',fontName:'Arial',fontSize:56,bold:false,italic:false,underline:false,primaryColor:'#FFFFFF',outlineColor:'#000000',outlineWidth:2,shadow:1,backColor:'#000000',backOpacity:0,offsetMs:0,minDurMs:800,maxDurMs:8000,mergeGapMs:0,cpsFix:false,cpsMax:25,stripAds:true,dedupe:true,upstream:[],langs:[]};
 function $(id){return document.getElementById(id);}
 function setSeg(id, val){ var b=$(id).querySelectorAll('button'); for(var i=0;i<b.length;i++){ b[i].classList.toggle('on', b[i].getAttribute('data-v')===val); } }
 function getSeg(id){ var b=$(id).querySelectorAll('button.on'); return b.length?b[0].getAttribute('data-v'):null; }
 function bindSeg(id, cb){ var b=$(id).querySelectorAll('button'); for(var i=0;i<b.length;i++){ b[i].addEventListener('click', function(){ setSeg(id, this.getAttribute('data-v')); cb(); }); } }
 function fill(){
-  setSeg('deviceSeg', INITIAL.device||'tv'); setSeg('formatSeg', INITIAL.format||'ass');
+  setSeg('deviceSeg', INITIAL.device||'tv'); setSeg('formatSeg', INITIAL.format||'srt');
   $('alignH').value=INITIAL.alignH||'center'; $('alignV').value=INITIAL.alignV||'bottom';
   $('fontName').value=INITIAL.fontName||'Arial'; $('fontSize').value=INITIAL.fontSize||56;
   $('primaryColor').value=INITIAL.primaryColor||'#FFFFFF'; $('outlineColor').value=INITIAL.outlineColor||'#000000';
@@ -710,7 +709,7 @@ function fill(){
 function read(){
   var c = {};
   for (var k in DEFAULTS) c[k]=DEFAULTS[k];
-  c.device=getSeg('deviceSeg')||'tv'; c.format=getSeg('formatSeg')||'ass';
+  c.device=getSeg('deviceSeg')||'tv'; c.format=getSeg('formatSeg')||'srt';
   c.alignH=$('alignH').value; c.alignV=$('alignV').value;
   c.fontName=$('fontName').value||'Arial'; c.fontSize=Number($('fontSize').value)||56;
   c.primaryColor=$('primaryColor').value||'#FFFFFF'; c.outlineColor=$('outlineColor').value||'#000000';
@@ -739,10 +738,9 @@ function refresh(){
   $('pvAfter').textContent='After:\\n'+pvRewrap(sample, c.maxChars, c.maxLines, c.balance);
 }
 bindSeg('deviceSeg', function(){
-  // TV needs the custom font -> Styled ASS + large size.
-  // Phone already has a font feature -> Plain SRT, leave fonts alone.
-  if(getSeg('deviceSeg')==='tv'){ setSeg('formatSeg','ass'); if(Number($('fontSize').value)<48) $('fontSize').value=56; }
-  else { setSeg('formatSeg','srt'); }
+  // Both: Plain SRT keeps Nuvio's own Settings \u2192 Subtitles (font, size,
+  // colors) working. Styled ASS is optional for baking a font in.
+  setSeg('formatSeg','srt');
   refresh();
 });
 bindSeg('formatSeg', refresh);
@@ -878,7 +876,8 @@ function decodeToken(token) {
     return null;
   }
 }
-async function subtitlesResponse(type, id, cfg, prefix, origin) {
+var DEFAULT_UPSTREAM = ["https://opensubtitles-v3.strem.io/manifest.json"];
+async function subtitlesResponse(type, id, extra, cfg, prefix, origin) {
   const results = [];
   if (id === "tt1254207") {
     results.push({
@@ -888,24 +887,32 @@ async function subtitlesResponse(type, id, cfg, prefix, origin) {
       label: "Demo (test) \u2014 Styler"
     });
   }
-  for (const upstream of cfg.upstream) {
+  const upstreams = cfg.upstream.length ? cfg.upstream : DEFAULT_UPSTREAM;
+  const extraPart = extra ? `/${extra}` : "";
+  const lists = await Promise.all(upstreams.map(async (upstream) => {
     const base = upstream.replace(/\/manifest\.json$/i, "").replace(/\/$/, "");
-    const listUrl = `${base}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`;
-    const text = await fetchText(listUrl, 8e3);
-    if (!text) continue;
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      continue;
+    const listUrl = `${base}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}${extraPart}.json`;
+    let text = await fetchText(listUrl, 8e3);
+    if (!text && extraPart) {
+      text = await fetchText(`${base}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`, 6e3);
     }
-    for (const s of data.subtitles || []) {
+    if (!text) return [];
+    try {
+      return JSON.parse(text).subtitles || [];
+    } catch {
+      return [];
+    }
+  }));
+  let n = 0;
+  for (const list of lists) {
+    for (const s of list) {
       if (!s || !s.url) continue;
       const lang = String(s.lang || "und").toLowerCase();
       if (cfg.langs.length && !cfg.langs.includes(lang)) continue;
-      const token = encodeToken({ url: s.url, lang, label: s.id || s.url });
+      const token = encodeToken({ url: s.url, lang });
+      n += 1;
       results.push({
-        id: token,
+        id: `styler-${lang}-${n}`,
         url: `${origin}${prefix}/sub/${token}`,
         lang,
         label: `Styler \xB7 ${lang}`
@@ -974,6 +981,13 @@ ${text}
   const out = transformSubtitleText(input, cfg);
   return json({ before: text, after: out.text, format: out.format });
 }
+function safeDecode(v) {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+}
 async function handleRequest(request) {
   const url = new URL(request.url);
   const origin = url.origin;
@@ -1011,9 +1025,11 @@ async function handleRequest(request) {
   if (rest[0] === "configure") return html(getConfigureHtml(cfg, origin));
   if (rest[0] === "manifest.json") return json(getManifest(cfg));
   if (rest[0] === "preview") return previewResponse(request);
-  if (rest[0] === "subtitles" && rest.length === 3) {
-    const id = rest[2].replace(/\.json$/i, "");
-    return subtitlesResponse(rest[1], id, cfg, prefix, origin);
+  if (rest[0] === "subtitles" && (rest.length === 3 || rest.length === 4)) {
+    const rawId = rest.length === 3 ? rest[2].replace(/\.json$/i, "") : rest[2];
+    const extra = rest.length === 4 ? rest[3].replace(/\.json$/i, "") : "";
+    const id = safeDecode(rawId);
+    return subtitlesResponse(rest[1], id, extra, cfg, prefix, origin);
   }
   if (rest[0] === "sub" && rest.length === 2) {
     return subtitleFileResponse(rest[1], cfg);

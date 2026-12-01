@@ -39,13 +39,17 @@ If the deploy says you need a workers.dev subdomain, open **Workers & Pages** in
 - **Copy and paste:** copy the one-file version (`cloudflare-worker.js`) into a "Hello World" Worker.
 - **Import a repository:** import the repo in Cloudflare, then go to **Settings → Build → Branch control** and choose `arena/81a9c0d2-addon`.
 
-### After it is deployed
+### After it is deployed (just install, no settings page needed)
 
-1. Open `https://<your-worker-url>/configure` on your phone.
-2. Choose **📺 TV**, then a font, alignment and characters per line. Paste a subtitle source link, like `https://opensubtitles-v3.strem.io/manifest.json`.
-3. Tap **Copy install link**.
-4. In Nuvio, go to **Settings → Content & Discovery → Addons → Add by URL**. Paste the link and tap Install. Use the same link on TV and phone, or make a separate "Phone" link.
-5. Play something, open the subtitles menu, and pick a subtitle labeled **Styler · eng**.
+1. In Nuvio, go to **Settings → Addons → Add by URL** and paste `https://<your-worker-url>/manifest.json`. That's it: it uses OpenSubtitles and the default line fixing (42 characters, 2 lines max).
+2. Play something, open the subtitles menu, and pick a subtitle from **Nuvio Subtitle Styler**.
+3. *(Optional)* To change the characters per line, alignment or timing, open `https://<your-worker-url>/configure`, then copy and install that link instead.
+
+Nuvio's own **Settings → Playback → Subtitles** (font, size, colors, outline) still apply on top. **Custom font on TV:** Nuvio TV **1.2.0-beta.2 and newer** can import a font from your phone in its subtitle settings. The stable 1.1.1 can't.
+
+### Why these options can't appear inside Nuvio's own settings
+
+Nuvio addons and plugins can't add items to the app's settings screens. Only the Nuvio developers can, by changing the app itself. The addon's options live in its install link instead.
 
 **Test it:** search for *Big Buck Bunny* (tt1254207). A demo subtitle shows the 3-line fix.
 

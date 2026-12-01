@@ -9,10 +9,10 @@ export function getManifest(cfg) {
     : '';
   return {
     id: 'org.anpark.nuvio-subtitle-styler',
-    version: '1.0.0',
+    version: '1.1.0',
     name: 'Nuvio Subtitle Styler',
     description:
-      'Subtitle addon for Nuvio TV + phone and Stremio. Adds custom subtitle fonts to Nuvio TV (which has no font picker — phones already have one), fixes subtitles that break into 3 lines when 1 line is enough, plus alignment, colors, size and timing controls. Works by restyling subtitles from your other subtitle addons.' +
+      'Fixes subtitles that break into 3 lines when 1 line is enough (max characters per line, max lines), adds left/center/right alignment, timing offset and ad removal. Works with Nuvio\'s own subtitle settings (font, size, colors). Uses OpenSubtitles by default — just install.' +
       summary,
     types: ['movie', 'series'],
     resources: [
