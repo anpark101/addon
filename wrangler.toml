@@ -1,5 +1,5 @@
 # Cloudflare Workers config (free tier). Deploy via dashboard GitHub
 # integration or: npx wrangler deploy
-name = "nuvio-subtitle-styler"
+name = "addon"
 main = "worker.js"
 compatibility_date = "2024-11-01"

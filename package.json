@@ -7,8 +7,11 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:worker": "npx esbuild@0.24 worker.js --bundle --format=esm --platform=neutral --target=es2022 --legal-comments=none --outfile=cloudflare-worker.js"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "license": "MIT"
 }

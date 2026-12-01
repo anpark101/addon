@@ -23,14 +23,30 @@ Nuvio *plugins* can only find video streams. They can't change subtitles. So thi
 
 ## Install (phone only, no coding)
 
-1. **Put the addon online for free.** Use one of these:
-   - **Cloudflare Workers (recommended):** At dash.cloudflare.com, go to Workers & Pages → Create → Import a repository. Choose this GitHub repo and branch, then tap Deploy. You'll get a link like `https://nuvio-subtitle-styler.<you>.workers.dev`.
-   - **Render.com:** New → Web Service. Choose this repo. Start command: `npm start`.
-2. Open `https://<your-link>/configure` on your phone.
-3. Choose **📺 TV**, then a font, alignment and characters per line. Paste a subtitle source link, like `https://opensubtitles-v3.strem.io/manifest.json`.
-4. Tap **Copy install link**.
-5. In Nuvio, go to **Settings → Content & Discovery → Addons → Add by URL**. Paste the link and tap Install. Use the same link on TV and phone, or make a separate "Phone" link.
-6. Play something, open the subtitles menu, and pick a subtitle labeled **Styler · eng**.
+When you import a GitHub repo, Cloudflare always uses the repo's main branch, and you can't pick another one at that point. Use **Option A**, which doesn't need a branch at all.
+
+### Option A: Copy and paste one file (recommended)
+
+1. Open this link on your phone. It's the whole addon in one file:
+   `https://raw.githubusercontent.com/anpark101/addon/arena/81a9c0d2-addon/cloudflare-worker.js`
+   Long-press the text, tap **Select all**, then tap **Copy**.
+2. Go to **dash.cloudflare.com**, then **Workers & Pages → Create → Start with Hello World** (not "Import a repository"). Tap **Deploy**.
+3. Tap **Edit code**. Delete all the sample code: long-press, tap **Select all**, then delete. Paste the file you copied and tap **Deploy**.
+4. Your addon is now live at `https://<worker-name>.<you>.workers.dev`.
+
+### Option B: You already tried "Import a repository"
+
+1. Open your Worker, then go to **Settings → Build → Branch control**.
+2. Change **Production branch** to `arena/81a9c0d2-addon` and save.
+3. Go to **Deployments** and tap **Retry build**. Or push any change to the branch. The first build from `main` fails, which is expected, because `main` only has the README.
+
+### Then, for both options
+
+1. Open `https://<your-worker-url>/configure` on your phone.
+2. Choose **📺 TV**, then a font, alignment and characters per line. Paste a subtitle source link, like `https://opensubtitles-v3.strem.io/manifest.json`.
+3. Tap **Copy install link**.
+4. In Nuvio, go to **Settings → Content & Discovery → Addons → Add by URL**. Paste the link and tap Install. Use the same link on TV and phone, or make a separate "Phone" link.
+5. Play something, open the subtitles menu, and pick a subtitle labeled **Styler · eng**.
 
 **Test it:** search for *Big Buck Bunny* (tt1254207). A demo subtitle shows the 3-line fix.
 
@@ -39,6 +55,7 @@ Nuvio *plugins* can only find video streams. They can't change subtitles. So thi
 ```
 npm start          # node server.js on port 7000 (no dependencies)
 npm test           # 10 tests
+npm run build:worker  # rebuilds cloudflare-worker.js (the one-file version) from src/
 ```
 
 | File | Purpose |
@@ -47,6 +64,7 @@ npm test           # 10 tests
 | `src/addon.js` | Web routes (shared by the Node and Workers versions) |
 | `src/configure.js` | Phone-friendly settings page |
 | `server.js` / `worker.js` | Node and Cloudflare Workers entry points |
+| `cloudflare-worker.js` | All of `src/` bundled into one file, for copying into Cloudflare |
 
 Routes:
 
