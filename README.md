@@ -23,24 +23,23 @@ Nuvio *plugins* can only find video streams. They can't change subtitles. So thi
 
 ## Install (phone only, no coding)
 
-When you import a GitHub repo, Cloudflare always uses the repo's main branch, and you can't pick another one at that point. Use **Option A**, which doesn't need a branch at all.
+### Deploy from GitHub (recommended, done once)
 
-### Option A: Copy and paste one file (recommended)
+GitHub puts the addon on Cloudflare for you, and does it again every time this branch changes. Nothing is merged into `main`. You only need to give GitHub a Cloudflare key, once:
 
-1. Open this link on your phone. It's the whole addon in one file:
-   `https://raw.githubusercontent.com/anpark101/addon/arena/81a9c0d2-addon/cloudflare-worker.js`
-   Long-press the text, tap **Select all**, then tap **Copy**.
-2. Go to **dash.cloudflare.com**, then **Workers & Pages → Create → Start with Hello World** (not "Import a repository"). Tap **Deploy**.
-3. Tap **Edit code**. Delete all the sample code: long-press, tap **Select all**, then delete. Paste the file you copied and tap **Deploy**.
-4. Your addon is now live at `https://<worker-name>.<you>.workers.dev`.
+1. **Get a Cloudflare key.** Go to **dash.cloudflare.com → My Profile → API Tokens → Create Token**. Next to **Edit Cloudflare Workers**, tap **Use template**, then **Continue to summary → Create Token**. Copy the key it shows you.
+2. **Give the key to GitHub.** On github.com, open this repo and go to **Settings → Secrets and variables → Actions → New repository secret**. For the name, type `CLOUDFLARE_API_TOKEN`. For the value, paste the key. Tap **Add secret**.
+3. **Start the deploy.** Open the **Actions** tab, tap the latest **Deploy addon to Cloudflare** run, then tap **Re-run jobs**.
+4. When it shows ✅, the run's summary shows your settings link (`https://addon.<you>.workers.dev/configure`).
 
-### Option B: You already tried "Import a repository"
+If the deploy says you need a workers.dev subdomain, open **Workers & Pages** in Cloudflare once and choose a subdomain name. Then re-run.
 
-1. Open your Worker, then go to **Settings → Build → Branch control**.
-2. Change **Production branch** to `arena/81a9c0d2-addon` and save.
-3. Go to **Deployments** and tap **Retry build**. Or push any change to the branch. The first build from `main` fails, which is expected, because `main` only has the README.
+### Other ways (no GitHub key needed)
 
-### Then, for both options
+- **Copy and paste:** copy the one-file version (`cloudflare-worker.js`) into a "Hello World" Worker.
+- **Import a repository:** import the repo in Cloudflare, then go to **Settings → Build → Branch control** and choose `arena/81a9c0d2-addon`.
+
+### After it is deployed
 
 1. Open `https://<your-worker-url>/configure` on your phone.
 2. Choose **📺 TV**, then a font, alignment and characters per line. Paste a subtitle source link, like `https://opensubtitles-v3.strem.io/manifest.json`.

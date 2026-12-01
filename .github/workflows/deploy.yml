@@ -1,0 +1,50 @@
+name: Deploy addon to Cloudflare
+
+# GitHub deploys the addon for you. Runs on every push to the addon
+# branch (no merge into main needed), or by tapping "Run workflow".
+on:
+  push:
+    branches: [arena/81a9c0d2-addon]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check the Cloudflare key is set
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "## ⚠️ One step left" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add the secret **CLOUDFLARE_API_TOKEN** (see README → Deploy from GitHub), then tap **Re-run jobs**." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing CLOUDFLARE_API_TOKEN secret. See README → Deploy from GitHub."
+            exit 1
+          fi
+
+      - name: Deploy to Cloudflare Workers
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Show your addon link
+        env:
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          echo "## ✅ Addon is live" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$URL" ]; then
+            echo "Settings page (open on your phone): **${URL}/configure**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Open Cloudflare → Workers & Pages → **addon** to see your link, then add **/configure** to the end." >> "$GITHUB_STEP_SUMMARY"
+          fi
